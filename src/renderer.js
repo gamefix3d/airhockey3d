@@ -73,6 +73,18 @@ export class AirHockeyRenderer {
         m.position.set(dir * (GOAL_HALF_W + segW / 2), 0.12, sz);
         this.scene.add(m);
       }
+      // Goal pocket back & glowing goal line
+      const goalBack = new THREE.Mesh(new THREE.BoxGeometry(GOAL_HALF_W * 2 + 0.2, railH * 0.8, 0.14), this.railMat);
+      goalBack.position.set(0, 0.1, sz + (sz < 0 ? -0.45 : 0.45));
+      this.scene.add(goalBack);
+
+      const goalLine = new THREE.Mesh(
+        new THREE.PlaneGeometry(GOAL_HALF_W * 2, 0.08),
+        new THREE.MeshBasicMaterial({ color: sz < 0 ? 0xf43f5e : 0x38bdf8 })
+      );
+      goalLine.rotation.x = -Math.PI / 2;
+      goalLine.position.set(0, 0.008, sz < 0 ? -TABLE_HALF_D : TABLE_HALF_D);
+      this.scene.add(goalLine);
     }
 
     this.puckMesh = new THREE.Mesh(

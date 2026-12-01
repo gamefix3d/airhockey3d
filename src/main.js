@@ -15,11 +15,15 @@ const renderer = new AirHockeyRenderer(document.getElementById('board'), prefs, 
 });
 window.addEventListener('resize', () => renderer.resize());
 
-function updateHUD() {
+function updateHUD(ev = null) {
   scorePill.textContent = `You ${game.scores[0]} : ${game.scores[1]} AI`;
   if (game.winner !== null) {
     statusPill.textContent = game.winner === 0 ? '🏆 You win 7!' : 'AI wins!';
-  } else {
+  } else if (ev?.scoredBy === 0) {
+    statusPill.textContent = '🎯 GOAL! You scored!';
+  } else if (ev?.scoredBy === 1) {
+    statusPill.textContent = '💥 AI scored!';
+  } else if (game.goalFreeze <= 0) {
     statusPill.textContent = 'First to 7 wins!';
   }
 }
@@ -30,7 +34,7 @@ function loop(now) {
   const dt = Math.min(0.035, (now - last) / 1000);
   last = now;
   const ev = game.step(dt);
-  if (ev) updateHUD();
+  if (ev || game.goalFreeze <= 0) updateHUD(ev);
   renderer.sync(game);
   renderer.render();
 }
