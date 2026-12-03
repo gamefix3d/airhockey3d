@@ -1,7 +1,9 @@
 import './style.css';
+import './focus.js';
 import Peer from 'peerjs';
 import { showEndgame, hideEndgame } from './endgame.js';
-import { AirHockeyGame, TABLE_HALF_D, TABLE_HALF_W } from './airhockey-engine.js';
+import { sfx } from './sfx.js';
+import { AirHockeyGame, TABLE_HALF_D, TABLE_HALF_W, PUCK_R, MALLET_R } from './airhockey-engine.js';
 import { AirHockeyRenderer } from './renderer.js';
 import { RINK_THEMES, loadThemePrefs, saveThemePrefs } from './themes.js';
 import { P2PSession, readJoinCodeFromUrl } from './p2p-core.js';
@@ -99,6 +101,48 @@ function updateHUD() {
   }
 }
 
+// ---------- sound ----------
+// Puck hits are inferred from sudden velocity changes between frames, so the same code works for the
+// local simulation, the online host and the interpolated guest view.
+const sound = { prev: null, scoreSum: 0 };
+
+function resetSoundTracking() {
+  sound.prev = null;
+  sound.scoreSum = game.scores[0] + game.scores[1];
+}
+
+function trackSounds(now) {
+  const { puck, scores } = game;
+  const sum = scores[0] + scores[1];
+  if (sum !== sound.scoreSum) {
+    if (sum > sound.scoreSum) {
+      sfx.play('goal');
+      if (game.lastScorer === 1) sfx.play('bad', { delay: 0.25, vol: 0.6 });
+    }
+    sound.scoreSum = sum;
+    sound.prev = null;
+    return;
+  }
+  const prev = sound.prev;
+  sound.prev = { x: puck.x, z: puck.z, vx: 0, vz: 0, t: now, valid: false };
+  if (game.goalFreeze > 0 || game.winner !== null) { sound.prev = null; return; }
+  if (!prev) return;
+  const dt = (now - prev.t) / 1000;
+  if (dt < 0.002 || dt > 0.1 || Math.hypot(puck.x - prev.x, puck.z - prev.z) > 0.6) return;
+  const cur = sound.prev;
+  cur.vx = (puck.x - prev.x) / dt;
+  cur.vz = (puck.z - prev.z) / dt;
+  cur.valid = true;
+  if (!prev.valid) return;
+  if (Math.hypot(cur.vx - prev.vx, cur.vz - prev.vz) < 3) return;
+  const speed = Math.max(Math.hypot(cur.vx, cur.vz), Math.hypot(prev.vx, prev.vz));
+  const v = Math.min(1, speed / 12);
+  const reach = PUCK_R + MALLET_R + 0.1;
+  const byMallet = [game.p1, game.p2].some((m) => Math.hypot(puck.x - m.x, puck.z - m.z) < reach);
+  if (byMallet) sfx.play('puck', { vol: 0.3 + 0.7 * v, rate: 0.95 + v * 0.15, throttleMs: 80 });
+  else sfx.play('clack', { vol: 0.2 + 0.5 * v, throttleMs: 80 });
+}
+
 // ---------- match control ----------
 function resetMatch() {
   hideEndgame(boardParent);
@@ -108,6 +152,8 @@ function resetMatch() {
   localMallet.x = 0; localMallet.z = 2.8;
   lastInputKey = '';
   lastSnapAt = 0;
+  resetSoundTracking();
+  sfx.play('whoosh', { vol: 0.5 });
   updateHUD();
 }
 
@@ -166,7 +212,9 @@ function tick(now) {
 
 function loop() {
   requestAnimationFrame(loop);
-  tick(performance.now());
+  const now = performance.now();
+  tick(now);
+  trackSounds(now);
   updateHUD();
   renderer.sync(game);
   renderer.render();
