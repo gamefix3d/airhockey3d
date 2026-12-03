@@ -8,7 +8,12 @@ export const WIN_SCORE = 7;
 export class AirHockeyGame {
   constructor(difficulty = 'normal') {
     this.difficulty = difficulty;
+    this.remoteP2 = false; // online play: the second mallet follows p2Target instead of the AI
     this.reset(difficulty);
+  }
+
+  setRemoteP2(on) {
+    this.remoteP2 = !!on;
   }
 
   reset(difficulty = this.difficulty) {
@@ -20,6 +25,7 @@ export class AirHockeyGame {
     this.p1 = { x: 0, z: 2.8, vx: 0, vz: 0 };
     this.p1Target = { x: 0, z: 2.8 };
     this.p2 = { x: 0, z: -2.8, vx: 0, vz: 0 };
+    this.p2Target = { x: 0, z: -2.8 };
     this.resetPuck(0);
   }
 
@@ -37,28 +43,24 @@ export class AirHockeyGame {
     this.p1Target.z = Math.max(MALLET_R + 0.05, Math.min(TABLE_HALF_D - MALLET_R, z));
   }
 
-  step(dt) {
-    if (this.winner !== null) return null;
+  // Online guest input, already mapped into table coordinates; clamped to the second mallet's half.
+  setRemoteTarget(x, z) {
+    this.p2Target.x = Math.max(-TABLE_HALF_W + MALLET_R, Math.min(TABLE_HALF_W - MALLET_R, x));
+    this.p2Target.z = Math.max(-TABLE_HALF_D + MALLET_R, Math.min(-MALLET_R - 0.05, z));
+  }
 
-    if (this.goalFreeze > 0) {
-      this.goalFreeze -= dt;
-      if (this.goalFreeze <= 0) {
-        this.goalFreeze = 0;
-        this.resetPuck(this.lastScorer === 0 ? 1 : 0);
-      }
-      return null;
-    }
-
-    // Update human mallet smoothly toward pointer target
-    const prevX = this.p1.x;
-    const prevZ = this.p1.z;
+  _followTarget(m, target, dt) {
+    const prevX = m.x;
+    const prevZ = m.z;
     const lerp = Math.min(1, dt * 24);
-    this.p1.x += (this.p1Target.x - this.p1.x) * lerp;
-    this.p1.z += (this.p1Target.z - this.p1.z) * lerp;
-    this.p1.vx = (this.p1.x - prevX) / Math.max(dt, 0.001);
-    this.p1.vz = (this.p1.z - prevZ) / Math.max(dt, 0.001);
+    m.x += (target.x - m.x) * lerp;
+    m.z += (target.z - m.z) * lerp;
+    m.vx = (m.x - prevX) / Math.max(dt, 0.001);
+    m.vz = (m.z - prevZ) / Math.max(dt, 0.001);
+  }
 
-    // AI striker movement (realistic capped speed & defense/attack logic)
+  // AI striker movement (realistic capped speed & defense/attack logic)
+  _stepAI(dt) {
     const aiSpeed = this.difficulty === 'hard' ? 6.0 : this.difficulty === 'easy' ? 2.6 : 4.1;
     let targetX = Math.max(-GOAL_HALF_W * 0.85, Math.min(GOAL_HALF_W * 0.85, this.puck.x));
     let targetZ = -3.35;
@@ -75,6 +77,30 @@ export class AirHockeyGame {
     this.p2.vz = dAI > 0.02 ? (dzAI / dAI) * aiSpeed : 0;
     this.p2.x = Math.max(-TABLE_HALF_W + MALLET_R, Math.min(TABLE_HALF_W - MALLET_R, this.p2.x + (dxAI / dAI) * move));
     this.p2.z = Math.max(-TABLE_HALF_D + MALLET_R, Math.min(-MALLET_R - 0.05, this.p2.z + (dzAI / dAI) * move));
+  }
+
+  step(dt) {
+    if (this.winner !== null) return null;
+
+    if (this.goalFreeze > 0) {
+      this.goalFreeze -= dt;
+      this._followTarget(this.p1, this.p1Target, dt);
+      if (this.remoteP2) this._followTarget(this.p2, this.p2Target, dt);
+      if (this.goalFreeze <= 0) {
+        this.goalFreeze = 0;
+        this.resetPuck(this.lastScorer === 0 ? 1 : 0);
+      }
+      return null;
+    }
+
+    // Update human mallet smoothly toward pointer target
+    this._followTarget(this.p1, this.p1Target, dt);
+
+    if (this.remoteP2) {
+      this._followTarget(this.p2, this.p2Target, dt);
+    } else {
+      this._stepAI(dt);
+    }
 
     // Puck movement + air cushion friction
     this.puck.x += this.puck.vx * dt;

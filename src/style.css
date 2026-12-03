@@ -154,3 +154,19 @@
   background: #11131c;
   color: #f4f4f5;
 }
+
+.btn-seg {
+  padding: 0.22rem 0.65rem;
+  border-radius: 0.45rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #a1a1aa;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.btn-seg[aria-pressed="true"] {
+  color: #fff;
+  background: rgba(16, 185, 129, 0.2);
+  border-color: rgba(16, 185, 129, 0.45);
+}

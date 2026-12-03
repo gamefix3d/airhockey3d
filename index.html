@@ -60,15 +60,21 @@
           <span id="score-pill" class="pill mono">You 0 : 0 AI</span>
         </div>
         <div class="absolute bottom-4 left-4 right-4 flex items-center justify-between pointer-events-none">
-          <p class="text-xs text-zinc-400 hidden sm:block">Move mouse/finger over your half to strike the puck</p>
+          <p id="hint-text" class="text-xs text-zinc-400 hidden sm:block">Move mouse/finger over your half to strike the puck</p>
           <button id="btn-reset" class="btn-ghost btn-xs pointer-events-auto">Reset</button>
         </div>
       </section>
       <aside class="side-panel flex h-full min-h-0 flex-col gap-3 overflow-y-auto">
         <div id="panel-play" class="flex flex-col gap-3">
           <section class="card compact space-y-2.5">
-            <h2 class="card-title">Match Setup</h2>
-            <label class="text-[11px] text-zinc-400 space-y-1 block"><span>AI Difficulty</span>
+            <div class="flex items-center justify-between">
+              <h2 class="card-title">Match Setup</h2>
+              <div class="flex items-center gap-1 rounded-lg bg-white/5 p-0.5" role="group" aria-label="Game mode">
+                <button id="mode-ai" type="button" class="btn-seg" aria-pressed="true">vs AI</button>
+                <button id="mode-p2p" type="button" class="btn-seg" aria-pressed="false">Online</button>
+              </div>
+            </div>
+            <label id="ai-options" class="text-[11px] text-zinc-400 space-y-1 block"><span>AI Difficulty</span>
               <select id="diff-select" class="theme-select w-full">
                 <option value="easy">Easy</option>
                 <option value="normal" selected>Normal</option>
@@ -76,6 +82,7 @@
               </select>
             </label>
           </section>
+          <div id="p2p-panel" class="contents"></div>
           <section class="card compact space-y-2">
             <h2 class="card-title">Appearance</h2>
             <label class="text-[11px] text-zinc-400 space-y-1 block"><span>Rink Theme</span><select id="theme-rink" class="theme-select w-full"></select></label>
